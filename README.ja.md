@@ -55,6 +55,22 @@ export function providerFor(adapter: ReturnType<SourceDocumentProvider['open']>)
 
 ルートから公開型、参照の符号化・復号とliteral読み取り、文書名・相対パス検証、参照元の正規化、Schemaメタデータと宣言的previewの検証を公開します。プロトコル上の値を検証するもので、Schemaの解釈やDSLの実行は行いません。`/protocol`は実装パッケージ向けの検証補助、`/package.json`はmanifestです。JavaScriptと型定義はコミット済みの`dist/`から提供します。
 
+## 公開名・上限・エラーコード
+
+検証関数はどれも `SourceDocumentError`（`EmbeddedYamlError` の名前でも公開）を投げ、`code` で失敗の種類を判別できます。
+
+| 公開名 | 内容 | エラーコード |
+| --- | --- | --- |
+| `encodeSourceDocumentReference` / `decodeSourceDocumentReference`（別名 `encodeReference` / `decodeReference`） | `{providerId, documentId}` と、文字列 `tw-embedded-yaml:1:<providerId>:<documentId>`（各部は URI エンコード）を相互に変換します。復号は正規の形だけを受け付け、8192文字まで。各IDは制御文字を含まない1〜1024文字です。 | `REFERENCE_INVALID` |
+| `normalizeDocumentSourceURL(value)` | 正規化した URL を返します。受け付けるのは、4096文字以内で、空白・制御文字・認証情報・フラグメントを含まない絶対 `https:` URL だけです。 | `SOURCE_URL_INVALID` |
+| `normalizeDocumentSource(input)` | `format` は `'yaml'`（既定）か `'json'`。`kind: 'url'` では `url` が必須です。 | `SOURCE_KIND_INVALID`, `SOURCE_FORMAT_INVALID` |
+| `documentSourceModes` | 4種類の参照元を並べた凍結配列です。 | |
+| `documentSourceStorageKey` | `'documentSourceLocations'`。ホストが参照元の所在を保存するときのキーです。 | |
+| `validateEmbeddedYamlFilename` / `validateEmbeddedYamlRelativePath` | 文書名（basename）は持ち運べる名前に限ります。パス区切り・予約文字・制御文字、先頭末尾の空白、末尾のドット、`con`・`com1` などWindowsのデバイス名は不可で、255バイトまでです。相対POSIXパスは1000文字まで、空・`.`・`..` の区間は不可で、各区間が文書名の検査を通る必要があります。値の trim や自動改名はしません。 | `DOCUMENT_FILENAME_INVALID`, `DOCUMENT_PATH_INVALID` |
+| `normalizeSourceDocumentSchema(metadata)`（別名 `normalizeSchemaMetadata`） | `{id, schema}` のSchemaメタデータを、getterを呼ばずにプレーンなJSONとして複製します。上限は `sourceDocumentSchemaLimits`（文字列1 MiB・深さ64・ノード100000）です。 | `SCHEMA_INVALID`, `SCHEMA_LIMIT` |
+| `normalizeSourceDocumentPreview(model, requestedKind)` | 宣言的なpreviewを複製します。使えるキーは `kind`・`source`・`blocks`・`rootIds`・`blockDefinitions`・`menus` だけで、`kind` は `requestedKind` と一致する必要があります。直列化して8 MiB、深さ80、ブロック100000、root 256、ブロック定義4096までです。アイコンURIは `http:`・`https:`・`data:image/` に限ります。 | `DOCUMENT_PREVIEW_INVALID` |
+| `sourceDocumentRegistrySymbol`（別名 `providerRegistrySymbol`） | `Symbol.for('@kubohiroya/turbowarp-embedded-yaml/provider-registry/v1')`。ホストがregistryを公開する共有キーです。 | |
+
 ## 0.1からの移行
 
 0.2では実装APIの再exportを削除します。利用する責務に応じてimport先を変更してください。
