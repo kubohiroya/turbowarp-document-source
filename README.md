@@ -57,6 +57,22 @@ export function providerFor(adapter: ReturnType<SourceDocumentProvider['open']>)
 
 The root entry exports TypeScript protocol types, reference encoding/decoding, literal reference reading, portable filename/path checks, source descriptor normalization, schema-metadata validation and declarative preview validation. These checks validate protocol values without interpreting schemas or executing a DSL. `/protocol` exposes validation helpers for implementation packages; `/package.json` exposes the manifest. Public JavaScript and declarations are committed under `dist/`.
 
+## Exports, limits and error codes
+
+Every validator throws `SourceDocumentError` (also exported as `EmbeddedYamlError`) whose `code` identifies the failure.
+
+| Export | What it does | Error code |
+| --- | --- | --- |
+| `encodeSourceDocumentReference` / `decodeSourceDocumentReference` (aliases `encodeReference` / `decodeReference`) | Convert `{providerId, documentId}` to and from the wire string `tw-embedded-yaml:1:<providerId>:<documentId>` (each part URI-encoded). Decoding accepts only the canonical form, up to 8192 characters; each id is 1-1024 characters without control characters. | `REFERENCE_INVALID` |
+| `normalizeDocumentSourceURL(value)` | Returns the normalized URL. Accepts only an absolute `https:` URL of at most 4096 characters, without whitespace or control characters, credentials or a fragment. | `SOURCE_URL_INVALID` |
+| `normalizeDocumentSource(input)` | `format` is `'yaml'` (default) or `'json'`; `url` is required for `kind: 'url'`. | `SOURCE_KIND_INVALID`, `SOURCE_FORMAT_INVALID` |
+| `documentSourceModes` | The four source kinds, frozen. | |
+| `documentSourceStorageKey` | `'documentSourceLocations'`, the storage key under which hosts keep source locations. | |
+| `validateEmbeddedYamlFilename` / `validateEmbeddedYamlRelativePath` | A basename must be portable: no path separators, reserved or control characters, no leading/trailing space, no trailing dot, no Windows device names such as `con` or `com1`, at most 255 bytes. A relative POSIX path is at most 1000 characters with no empty, `.` or `..` segment, and each segment passes the basename check. The value is never trimmed or renamed. | `DOCUMENT_FILENAME_INVALID`, `DOCUMENT_PATH_INVALID` |
+| `normalizeSourceDocumentSchema(metadata)` (alias `normalizeSchemaMetadata`) | Copies `{id, schema}` inline Schema metadata as plain JSON without invoking accessors. Limits are in `sourceDocumentSchemaLimits`: 1 MiB of strings, depth 64, 100000 nodes. | `SCHEMA_INVALID`, `SCHEMA_LIMIT` |
+| `normalizeSourceDocumentPreview(model, requestedKind)` | Copies a declarative preview. Only `kind`, `source`, `blocks`, `rootIds`, `blockDefinitions` and `menus` are allowed; `kind` must equal `requestedKind`. At most 8 MiB serialized, depth 80, 100000 blocks, 256 roots, 4096 block definitions. Icon URIs must be `http:`, `https:` or `data:image/`. | `DOCUMENT_PREVIEW_INVALID` |
+| `sourceDocumentRegistrySymbol` (alias `providerRegistrySymbol`) | `Symbol.for('@kubohiroya/turbowarp-embedded-yaml/provider-registry/v1')`, the shared key under which a host publishes its registry. | |
+
 ## Migrating from 0.1
 
 The 0.2 API deliberately removes implementation re-exports. Update each import according to its responsibility:
